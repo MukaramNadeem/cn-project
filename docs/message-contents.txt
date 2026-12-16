@@ -1,0 +1,76 @@
+LOGIN
+
+Client sends:
+Header: Length 34, Type LOGIN, Token none, Seq 0
+Body: student_id = 2025-0082, password = "exam#pass"
+
+Server replies:
+Header: Length 40, Type ACK, Token none, Seq 0
+Body: status = OK, token = abc123, remaining = 5400 seconds
+
+GET_PAPER
+
+Client sends:
+Header: Length 0, Type GET_PAPER, Token abc123, Seq 1
+Body: empty
+
+Server replies:
+Header: Length 48210, Type ACK, Token abc123, Seq 1
+Body: status = OK, remaining = 5392 seconds, paper = (the full question paper, about 48 KB)
+
+This is the biggest message, so it is the one that stresses socket buffers on slow mobile clients.
+
+SAVE
+
+Client sends:
+Header: Length 20, Type SAVE, Token abc123, Seq 12
+Body: qid = 4, answer = "B"
+
+Server replies (only after the answer is on disk):
+Header: Length 24, Type ACK, Token abc123, Seq 12
+Body: status = OK, remaining = 1843 seconds
+
+If the same SAVE with Seq 12 arrives again, the server sends the identical ACK and stores nothing new. The ACK may then carry status = DUPLICATE_OK so you can count retries in your logs.
+
+HEARTBEAT
+
+Client sends:
+Header: Length 0, Type HEARTBEAT, Token abc123, Seq 13
+Body: empty
+
+Server replies:
+Header: Length 12, Type ACK, Token abc123, Seq 13
+Body: status = OK, remaining = 1828 seconds
+
+SUBMIT
+
+Client sends:
+Header: Length 8, Type SUBMIT, Token abc123, Seq 40
+Body: final_count = 38 (number of saves the client believes it made)
+
+Server replies (after the final state is stored durably):
+Header: Length 30, Type ACK, Token abc123, Seq 40
+Body: status = SUBMITTED, saves_held = 38, remaining = 4 seconds
+
+If the server holds fewer than 38 saves, it replies status = MISSING with the missing seq numbers, so the client can resend them before the deadline. A repeated SUBMIT returns the same SUBMITTED reply.
+
+RESUME
+
+Client sends after a reconnect (new TCP connection, old token):
+Header: Length 0, Type RESUME, Token abc123, Seq 0
+Body: empty
+
+Server replies:
+Header: Length 36, Type ACK, Token abc123, Seq 0
+Body: status = OK, saves_held = seq 1 to 12, remaining = 1790 seconds
+
+The client now knows to resend only seq 13 and later.
+
+Error Reply
+
+If something is wrong, the server still replies with an ACK type but a failure status:
+
+Header: Length 20, Type ACK, Token abc123, Seq 12
+Body: status = ERR_EXAM_CLOSED, remaining = 0
+
+Other status values you could define: ERR_BAD_TOKEN, ERR_BAD_FORMAT, ERR_SERVER_BUSY (for overload rejection, F8).
