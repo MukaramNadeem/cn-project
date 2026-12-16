@@ -3,13 +3,13 @@ import threading
 import protocol
 import json
 import session
-import timer #custom class
+import countdown
 import store 
 
 def cleanup():
     print("working")
 
-timer = timer.Countdown(72000, cleanup)
+timer = countdown.Countdown(72000, cleanup)
 timer.start()
 
 PORT = 5050
@@ -17,6 +17,7 @@ SERVER = socket.gethostbyname(socket.gethostname())
 ADDR = (SERVER, PORT)
 CLIENT_HEADER = 20
 SERVER_HEADER = 13
+VERSION = 1
 
 server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 server.bind(ADDR)
@@ -28,9 +29,9 @@ def handle_login(conn,header, body):
     login_ack = None
     if(stored == 1):
         response = protocol.pack_ack_body(protocol.LOGIN, timer.remaining(),token=token)
-        login_ack = protocol.pack_header(1,len(response),protocol.OK_ACK,header["seq"])
+        login_ack = protocol.pack_header(VERSION,len(response),protocol.OK_ACK,header["seq"])
     else:
-        login_ack = protocol.pack_header(1,0,protocol.ERR_ACK,header["seq"])
+        login_ack = protocol.pack_header(VERSION,0,protocol.ERR_ACK,header["seq"])
     return (login_ack,response)
 
 def handle_paper_request():
@@ -56,9 +57,8 @@ def handle_clients(conn, addr):
                 if response:
                     conn.sendall(response)
 
-        
-        
-
+            case protocol.HEARTBEAT:
+                heartbeat_ack, response = handle_heartbeat(header)
 
     conn.close()
 
@@ -98,7 +98,8 @@ def handle_disconnect():
     pass
 
 def handle_heartbeat():
-    pass
+    response = protocol.pack_ack_body(protocol.HEARTBEAT,timer.remaining())
+    heartbeat_ack = protocol.pack_header(VERSION,len(response),protocol.)
 
 
 #def prepare_ack(type, ):
