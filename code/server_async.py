@@ -3,6 +3,7 @@ import protocol
 import time
 import store
 import session
+import request_handlers
 
 SERVER = "127.0.0.1"
 PORT = 5050
@@ -35,7 +36,10 @@ async def handle_client(reader,writer):
             match header["msg_type"]:
                 case protocol.LOGIN:
                     print("Message Type : LOGIN")
-                    stored = store.insert_student(body)
+                    try:
+                        stored = store.insert_student(body)
+                    except Exception:
+                        stored = 0
                     
                     if stored == 1:
                         token = session.create_session_token(body["student_id"])
@@ -43,7 +47,7 @@ async def handle_client(reader,writer):
                         
                         response_body = protocol.pack_ack_body(
                             protocol.LOGIN,
-                            remaining = EXAM_END - time.monotonic(),
+                            EXAM_END - time.monotonic(),
                             token = token,
                         )
                         
@@ -90,6 +94,62 @@ async def handle_client(reader,writer):
                 
                 
                 
+                case protocol.GET_PAPER:
+                    print("Message Type : GET_PAPER")
+                    paper_ack, response_body = request_handlers.handle_paper_request(header)
+
+                    writer.write(paper_ack + response_body)
+                    await writer.drain()
+                
+                case protocol.SAVE:
+                    print("Message Type : SAVE ")
+                    
+                    student_id = session.connections[header["token"]["student_id"]]
+                    qid = body["qid"]
+                    ans = body["ans"]
+                    seq = header["seq"]
+                    
+                    stored = store.insert_answer(student_id,qid,ans,seq)
+                    
+                    saved_answers = session.connections[header["token"]["answers"]]
+                    previous_seq = saved_answers.get(qid)
+                    
+                    if previous_seq == seq:
+                        save_ack = protocol.pack_header(
+                            VERSION,
+                            0,
+                            protocol.DUPLICATE_ANSWER_ACK,
+                            seq,
+                        ) 
+                        save_response = b""
+                    
+                    elif stored == 1:
+                        saved_answers[qid] = seq
+                        save_response = protocol.pack_ack_body(
+                            protocol.SAVE,
+                            max(0,EXAM_END - time.monotonic())    
+                        )
+                        
+                        save_ack = protocol.pack_header(
+                            VERSION,
+                            len(save_response),
+                            protocol.OK_ACK,
+                            seq,
+                        )
+                        
+                    else:
+                        save_ack = protocol.pack_header(
+                            VERSION,
+                            0,
+                            protocol.ERR_ACK,
+                            seq,
+                        )
+                        save_response = b""
+                        
+                    writer.write(save_ack + save_response)
+                    await writer.drain()
+                    
+                
                 case _:
                     print("Unknown message type: ",header["msg_type"])
                 
@@ -116,4 +176,3 @@ async def start():
 
 if __name__ == "__main__":
     asyncio.run(start())
-    

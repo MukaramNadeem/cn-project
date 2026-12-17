@@ -37,7 +37,7 @@ def handle_paper_request(header):
     with open("paper.json", "r") as f:
         payload = json.load(f)
     response = protocol.pack_ack_body(protocol.GET_PAPER,t.remaining(),paper=payload)
-    paper_ack = protocol.pack_header(VERSION,len(response),protocol.ACK,header["seq"])
+    paper_ack = protocol.pack_header(VERSION,len(response),protocol.OK_ACK,header["seq"])
     return(paper_ack, response)
 
 def handle_save(header,body):
