@@ -21,8 +21,5 @@ class Countdown:
         return max(0.0, self.end_time - time.monotonic())
 
 
-# t = Countdown(5.0, lambda: print("Done!"))
-# t.start()
-
-# # time.sleep(2)
-# print(f"Time left: {t.remaining():.2f} seconds")
+timer = Countdown(72000, lambda:print("working"))
+timer.start()

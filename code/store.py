@@ -63,20 +63,31 @@ def insert_session(token, student_id):
     conn = get_connection()
     c = conn.cursor()
     with conn:
-        c.execute("INSERT INTO sessions VALUES (:token , student_id)", {'token': token, 'student_id' : student_id})
+        c.execute(
+            "INSERT INTO sessions (token, student_id) VALUES (:token, :student_id)",
+            {"token": token, "student_id": student_id},
+        )
         return c.rowcount
 
 def insert_answer(student_id, qid, answer, seq):
     conn = get_connection()
     c = conn.cursor()
     with conn:
-        cur = c.execute("""INSERT INTO answers VALUES (:student_id, :qid, :answer, :seq)
+        c.execute("""INSERT INTO answers VALUES (:student_id, :qid, :seq, :answer)
         ON CONFLICT(student_id, qid)
         DO UPDATE SET answer = excluded.answer, seq = excluded.seq
-        WHERE excluded.seq > answers.seq""", {"student_id": student_id, "qid": qid, "answer": answer , "seq": seq})
+        WHERE excluded.seq > answers.seq""", {"student_id": student_id, "qid": qid, "seq": seq,  "answer": answer })
         return c.rowcount
 
 #update only if the new sequence number is greater than old one.
+def check_submission(student_id):
+    conn = get_connection()
+    c = conn.cursor()
+    with conn:
+        c.execute("SELECT student_id from submissions WHERE student_id = :student_id", {"student_id": student_id})
+        return c.fetchone()
+
+
 
 
 if __name__ == "__main__":
@@ -84,6 +95,8 @@ if __name__ == "__main__":
     #insert_student({"student_id": "SP25-BSE-082", "name": "Muhammad Athar"})
     conn = get_connection()
     c = conn.cursor()
-    c.execute("SELECT * FROM students")
+    # c.execute("SELECT * FROM students")
+    #c.execute("SELECT * FROM sessions")
+    c.execute("SELECT * FROM answers")
     print(c.fetchall())
-    
+

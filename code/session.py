@@ -9,9 +9,10 @@ def create_session_token(student_id):
     while True:
         token = "".join(secrets.choice(ALPHABET) for _ in range(7))
         if token not in connections:
-            connections[token] = {"student_id" : student_id}
+            connections[token] = {"student_id" : student_id,
+                                  "answers" : {},
+                                  "submitted" : False}
             return token
-
 
 def add_connection(student_id, conn):
     token = create_session_token(student_id)
@@ -31,5 +32,8 @@ def resume_connection(token, new_conn):
 
 def drop_connection(token):
     connections["token"]["connection"] = None
+
+
+#loop every 31 seconds to check number of heartbeats , drop on max 3 losses.
 
 

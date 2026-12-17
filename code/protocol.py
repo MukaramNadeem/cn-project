@@ -15,7 +15,7 @@ OK_ACK = 900
 SUBMIT_ACK = 950
 MISSING_ACK = 405
 ERR_ACK = 404
-DUPLICATE_ACK = 333
+DUPLICATE_ANSWER_ACK = 333
 
 def pack_header(version, length, msg_type, seq, token=None) -> bytes:
     data = None
@@ -38,7 +38,7 @@ def pack_login_body(stu_id, name) -> bytes:
     return data
 
 def pack_save_body(qid , ans) -> bytes:
-    data = json.dumps({"question_id" : qid, "answer" : ans}).encode()
+    data = json.dumps({"qid" : qid, "ans" : ans}).encode()
     return data
 
 def pack_submit_body(final_count) -> bytes:
