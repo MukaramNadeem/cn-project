@@ -1,7 +1,6 @@
 import socket
 import threading
 import protocol
-import json
 import request_handlers as req
 
 PORT = 5050
@@ -19,8 +18,10 @@ def handle_clients(conn, addr):
     print(f"[NEW CONNECTION] {addr} connected.")
     connected = True
     while connected:
-        data = req.recv_exact(conn, CLIENT_HEADER)
-        if not data:
+        try:
+            data = req.recv_exact(conn, CLIENT_HEADER)
+        except ConnectionError:
+            print(f"[DISCONNECTED] {addr}")
             break
 
         header = protocol.get_client_header(data)
@@ -53,12 +54,19 @@ def handle_clients(conn, addr):
                 conn.sendall(save_res)
 
             case protocol.SUBMIT:
-                submit_ack, submit_res = req.handle_submit(header,body)
+                submit_ack, submit_res = req.handle_submit(header)
                 conn.sendall(submit_ack)
                 conn.sendall(submit_res)
 
             case protocol.RESUME:
-                pass
+                resume_ack, resume_res = req.handle_resume(conn, header)
+                conn.sendall(resume_ack)
+                conn.sendall(resume_res)
+
+            case protocol.DISCONNECT:
+                disconnect_ack = req.handle_disconnect(header)
+                conn.sendall(disconnect_ack)
+                
     conn.close()
 
 def start():
@@ -73,10 +81,6 @@ def start():
 
 print("[STARTING] Server is starting ...")
 start()
-
-
-
-
 
 
 

@@ -34,23 +34,22 @@ def get_server_header(data) -> dict:
     return {"version" : version, "length" : length, "msg_type" : msg_type, "seq": seq}
 
 def pack_login_body(stu_id, name) -> bytes:
-    data = json.dumps({"student_id" : stu_id, "name":name}).encode()
-    return data
-
+    return json.dumps({"student_id" : stu_id, "name":name}).encode()
+    
 def pack_save_body(qid , ans) -> bytes:
-    data = json.dumps({"qid" : qid, "ans" : ans}).encode()
-    return data
-
+    return json.dumps({"qid" : qid, "ans" : ans}).encode()
+    
 def pack_submit_body(final_count) -> bytes:
-    data = json.dumps({"final_count" : final_count}).encode
-    return data
+    return json.dumps({"final_count" : final_count}).encode()
+
+def pack_resume_body(last_acked_seq) -> bytes:
+    return json.dumps({"last_acked_seq" : last_acked_seq}).encode()
 
 def unpack_body(body_bytes):
     if body_bytes:
         return json.loads(body_bytes)
     else:
         return {}
-
 
 def pack_ack_body(msg_type,time,**kwargs) -> bytes:
     ack_dict = {"time_remaining" : time}

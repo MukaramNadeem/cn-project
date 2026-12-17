@@ -1,12 +1,11 @@
 import socket
-import struct
 import protocol
 from request_handlers import recv_exact
 
 HEADER = 13
 PORT = 5050
 VERSION  = 1
-num = 145
+num = 215
 
 SERVER = "127.0.0.1"
 ADDR = (SERVER, PORT)
@@ -29,64 +28,102 @@ def recv_exact(size):
 id = "SP25-BSE-"
 id = id + str(num)
 
+
+print("===============================LOGIN======================================")
+
 login_body = protocol.pack_login_body(id, "Akhtar")
 login_header = protocol.pack_header(1,len(login_body),protocol.LOGIN,1,"abcd123")
 
 send(login_header)
 send(login_body)
+
 response_header =  protocol.get_server_header(client.recv(HEADER))
 response_body = protocol.unpack_body(client.recv(response_header["length"]))
+
+
 token = response_body["token"]
 
 print(response_header)
 print(response_body)
+
+print("==============================HEARTBEAT====================================")
 
 heartbeat_header = protocol.pack_header(VERSION,0,protocol.HEARTBEAT,2,token)
 send(heartbeat_header)
 beat_res_header = protocol.get_server_header(client.recv(HEADER))
 beat_res_body = protocol.unpack_body(client.recv(beat_res_header["length"]))
 
+print(beat_res_header)
+print(beat_res_body)
+
+
+print("==============================PAPER REQUEST====================================")
+
 paper_header = protocol.pack_header(VERSION,0,protocol.GET_PAPER,3,token)
 send(paper_header)
 paper_res_head = protocol.get_server_header(client.recv(HEADER))
 paper_res_body = protocol.unpack_body(recv_exact(paper_res_head["length"]))
 
-save_body = protocol.pack_save_body(10,"D")
-save_header = protocol.pack_header(VERSION,len(save_body), protocol.SAVE,5,token)
+print(paper_res_head)
+#print(paper_res_body)
 
-def recv_save_response():
-    header = protocol.get_server_header(recv_exact(HEADER))
-    body = protocol.unpack_body(recv_exact(header["length"]))
-    return header, body
+def test_save(qid, answer, seq, label):
+    print(f"\n=============================== {label} ===============================\n")
 
-send(save_header)
-send(save_body)
-print(recv_save_response())  # OK_ACK
+    body = protocol.pack_save_body(qid, answer)
+    header = protocol.pack_header(
+        VERSION, len(body), protocol.SAVE, seq, token
+    )
 
-save_body_dup = protocol.pack_save_body(10,"D")
-save_header_dup = protocol.pack_header(VERSION,len(save_body_dup), protocol.SAVE,4,token)
+    send(header)
+    send(body)
 
-send(save_header_dup)
-send(save_body_dup)
-print(recv_save_response())  # DUPLICATE_ANSWER_ACK
+    response_header = protocol.get_server_header(recv_exact(HEADER))
+    response_body = protocol.unpack_body(
+        recv_exact(response_header["length"])
+    )
 
-# save_res_head = protocol.get_server_header(recv_exact(HEADER))
-# save_res_body = protocol.unpack_body(recv_exact(save_res_head["length"]))
+    print(response_header)
+    print(response_body)
 
-# save_body_tri = protocol.pack_save_body(20,"E")
-# save_header_tri = protocol.pack_header(VERSION,len(save_body), protocol.SAVE,10,token)
+test_save(10, "D", 4, "SAVE QUESTION 10")
+test_save(10, "F", 5, "SAVE QUESTION 10 WITH NEW SEQ")
+test_save(20, "E", 6, "SAVE QUESTION 20")
+test_save(10,"B",3,"SAVE QUESTION 10 WITH OLD SEQ")
 
-# send(save_header_tri)
-# send(save_body_tri)
+print("=============================SUBMIT=================================================")
 
-save_res_head = protocol.get_server_header(recv_exact(HEADER))
-save_res_body = protocol.unpack_body(recv_exact(save_res_head["length"]))
+submit_body = protocol.pack_submit_body(2)
+submit_header = protocol.pack_header(VERSION, len(submit_body), protocol.SUBMIT,10,token)
+send(submit_header)
+send(submit_body)
+submit_res_header = protocol.get_server_header(recv_exact(HEADER))
+submit_res_body = protocol.unpack_body(recv_exact(submit_res_header["length"]))
+print(submit_res_header)
+print(submit_res_body)
+
+print("=============================DUPLICATE SUBMIT==========================================")
+submit_body = protocol.pack_submit_body(2)
+submit_header = protocol.pack_header(VERSION, len(submit_body), protocol.SUBMIT,10,token)
+send(submit_header)
+send(submit_body)
+submit_res_header = protocol.get_server_header(recv_exact(HEADER))
+submit_res_body = protocol.unpack_body(recv_exact(submit_res_header["length"]))
+print(submit_res_header)
+print(submit_res_body)
 
 
-print(save_res_head)
-print(save_res_body)
+print("================================RESUME=================================================")
+client.close()
 
-# print(beat_res_header)
-# print(beat_res_body)
-# print(paper_res_body)
-# send(disconnect)
+client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+client.connect(ADDR)
+
+resume_body = protocol.pack_resume_body(10)
+resume_header = protocol.pack_header(VERSION, len(resume_body), protocol.RESUME, 11, token)
+send(resume_header)
+send(resume_body)
+resume_res_header = protocol.get_server_header(recv_exact(HEADER))
+resume_res_body = protocol.unpack_body(recv_exact(resume_res_header["length"]))
+print(resume_res_header)
+print(resume_res_body)

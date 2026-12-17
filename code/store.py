@@ -56,7 +56,7 @@ def insert_submission(id):
     conn = get_connection()
     c = conn.cursor()
     with conn:
-        c.execute("INSERT INTO submission VALUES (:student_id)", {'student_id':id})
+        c.execute("INSERT INTO submission (student_id) VALUES (:student_id)", {'student_id':id})
         return c.rowcount
     
 def insert_session(token, student_id):
@@ -64,9 +64,7 @@ def insert_session(token, student_id):
     c = conn.cursor()
     with conn:
         c.execute(
-            "INSERT INTO sessions (token, student_id) VALUES (:token, :student_id)",
-            {"token": token, "student_id": student_id},
-        )
+            "INSERT INTO sessions (token, student_id) VALUES (:token, :student_id)", {"token": token, "student_id": student_id})
         return c.rowcount
 
 def insert_answer(student_id, qid, answer, seq):
@@ -84,8 +82,16 @@ def check_submission(student_id):
     conn = get_connection()
     c = conn.cursor()
     with conn:
-        c.execute("SELECT student_id from submissions WHERE student_id = :student_id", {"student_id": student_id})
+        c.execute("SELECT student_id from submission WHERE student_id = :student_id", {"student_id": student_id})
         return c.fetchone()
+
+def get_stored_answers(student_id):
+    conn = get_connection()
+    c = conn.cursor()
+    with conn:
+        c.execute("SELECT qid , seq, answer FROM answers WHERE student_id = :student_id", {"student_id": student_id})
+        return c.fetchall()
+        
 
 
 
@@ -97,6 +103,7 @@ if __name__ == "__main__":
     c = conn.cursor()
     # c.execute("SELECT * FROM students")
     #c.execute("SELECT * FROM sessions")
-    c.execute("SELECT * FROM answers")
+    #c.execute("SELECT * FROM answers")
+    c.execute("SELECT * FROM submission")
     print(c.fetchall())
 
