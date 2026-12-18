@@ -5,7 +5,7 @@ from request_handlers import recv_exact
 HEADER = 13
 PORT = 5050
 VERSION  = 1
-num = 215
+num = 221
 
 SERVER = "127.0.0.1"
 ADDR = (SERVER, PORT)
@@ -37,9 +37,13 @@ login_header = protocol.pack_header(1,len(login_body),protocol.LOGIN,1,"abcd123"
 send(login_header)
 send(login_body)
 
-response_header =  protocol.get_server_header(client.recv(HEADER))
-response_body = protocol.unpack_body(client.recv(response_header["length"]))
+response_header = protocol.get_server_header(recv_exact(HEADER))
+response_body = protocol.unpack_body(recv_exact(response_header["length"]))
 
+if response_header["msg_type"] != protocol.OK_ACK:
+    raise RuntimeError(
+        f"Login rejected with ack {response_header['msg_type']}; no session token returned"
+    )
 
 token = response_body["token"]
 
@@ -127,3 +131,9 @@ resume_res_header = protocol.get_server_header(recv_exact(HEADER))
 resume_res_body = protocol.unpack_body(recv_exact(resume_res_header["length"]))
 print(resume_res_header)
 print(resume_res_body)
+
+print("=============================DISCONNECT===================================================")
+disconnect_header = protocol.pack_header(VERSION,0,protocol.DISCONNECT,12,token)
+send(disconnect_header)
+disconnect_res_header = protocol.get_server_header(recv_exact(HEADER))
+print(disconnect_res_header)
