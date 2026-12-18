@@ -104,14 +104,14 @@ async def handle_client(reader,writer):
                 case protocol.SAVE:
                     print("Message Type : SAVE ")
                     
-                    student_id = session.connections[header["token"]["student_id"]]
+                    student_id = session.connections[header["token"]]["student_id"]
                     qid = body["qid"]
                     ans = body["ans"]
                     seq = header["seq"]
                     
                     stored = store.insert_answer(student_id,qid,ans,seq)
                     
-                    saved_answers = session.connections[header["token"]["answers"]]
+                    saved_answers = session.connections[header["token"]]["answers"]
                     previous_seq = saved_answers.get(qid)
                     
                     if previous_seq == seq:
@@ -148,7 +148,135 @@ async def handle_client(reader,writer):
                         
                     writer.write(save_ack + save_response)
                     await writer.drain()
+                
+                
+                case protocol.SUBMIT:
+                    print("Message Type : SUBMIT")
                     
+                    token = header["token"]
+                    
+                    if token not in session.connections:
+                        submit_ack = protocol.pack_header(
+                            VERSION,
+                            0,
+                            protocol.ERR_ACK,
+                            header["seq"],
+                        )
+                        submit_response = b""
+                    
+                    else:
+                        student_id = session.connections[token]["student_id"]
+                        
+                        if store.check_submission(student_id):
+                            submit_response = protocol.pack_ack_body(
+                                protocol.SUBMIT,
+                                max(0,EXAM_END - time.monotonic()),
+                                num_saves_held = len(
+                                    session.connections[token]["answers"]
+                                ),
+                            )
+                            
+                            submit_ack = protocol.pack_header(
+                                VERSION,
+                                len(submit_response),
+                                protocol.DUPLICATE_ANSWER_ACK,
+                                header["seq"]
+                            )
+                        
+                        else:
+                            stored = store.insert_submission(student_id)
+                            
+                            if stored == 1:
+                                session.connections[token]["submitted"] = True
+                                
+                                submit_response = protocol.pack_ack_body(
+                                    protocol.SUBMIT,
+                                    max(0,EXAM_END-time.monotonic()),
+                                    num_saves_held = len(
+                                        session.connections[token]["answers"]
+                                    ),
+                                )
+
+                                submit_ack = protocol.pack_header(
+                                    VERSION,
+                                    len(submit_response),
+                                    protocol.OK_ACK,
+                                    header["seq"],
+                                )
+                            
+                            else:
+                                submit_ack = protocol.pack_header(
+                                    VERSION,
+                                    0,
+                                    protocol.ERR_ACK,
+                                    header["seq"],
+                                )
+                                submit_response = b""
+                    writer.write(submit_ack+submit_response)
+                    await writer.drain()
+                    
+                case protocol.RESUME:
+                    print("Message Type : RESUME")
+
+                    token = header["token"]
+
+                    if token not in session.connections:
+                        resume_ack = protocol.pack_header(
+                            VERSION,
+                            0,
+                            protocol.ERR_ACK,
+                            header["seq"],
+                        )
+                        resume_response = b""
+
+                    else:
+                        student_id = session.connections[token]["student_id"]
+
+                        saved_answers = session.connections[token]["answers"]
+
+                        resume_response = protocol.pack_ack_body(
+                            protocol.RESUME,
+                            max(0, EXAM_END - time.monotonic()),
+                            sequence_held=saved_answers,
+                        )
+
+                        resume_ack = protocol.pack_header(
+                            VERSION,
+                            len(resume_response),
+                            protocol.OK_ACK,
+                            header["seq"],
+                        )
+
+                    writer.write(resume_ack + resume_response)
+                    await writer.drain()
+                
+                case protocol.DISCONNECT:
+                    print("Message Type : DISCONNECT")
+
+                    token = header["token"]
+
+                    if token not in session.connections:
+                        disconnect_ack = protocol.pack_header(
+                            VERSION,
+                            0,
+                            protocol.ERR_ACK,
+                            header["seq"],
+                        )
+                        disconnect_response = b""
+
+                    else:
+                        session.connections[token]["connection"] = None
+
+                        disconnect_ack = protocol.pack_header(
+                            VERSION,
+                            0,
+                            protocol.OK_ACK,
+                            header["seq"],
+                        )
+                        disconnect_response = b""
+
+                    writer.write(disconnect_ack + disconnect_response)
+                    await writer.drain()
                 
                 case _:
                     print("Unknown message type: ",header["msg_type"])
